@@ -1,12 +1,16 @@
-node_modules/
-build/
-dist/
-coverage/
-data/
-.DS_Store
-*.log
+# Python environment
+.venv/
+venv/
+
+# Environment variables
 .env
-.env.*
-!.env.example
-android/app/build/
-android/.gradle/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# IDE files
+.vscode/
