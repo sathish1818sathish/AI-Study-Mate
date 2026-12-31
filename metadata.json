@@ -1,0 +1,6 @@
+{
+  "name": "AI StudyMate",
+  "description": "AI-powered academic PDF document Q&A, concept explainer, topic summarizer, quiz generator, flashcard studio, and learning progress tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

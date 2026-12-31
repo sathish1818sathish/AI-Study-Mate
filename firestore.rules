@@ -1,0 +1,366 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and validation primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBoundedList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidString(data.email, 3, 200) &&
+        isValidString(data.photoURL, 0, 500) &&
+        isValidString(data.institution, 0, 160) &&
+        isValidString(data.department, 0, 160) &&
+        (data.themePreference == 'light' || data.themePreference == 'dark') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudyDocument(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.documentId) &&
+        isValidString(data.fileName, 1, 200) &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 32000000 &&
+        data.totalPages is int && data.totalPages >= 0 && data.totalPages <= 5000 &&
+        data.extractedPages is int && data.extractedPages >= 0 && data.extractedPages <= 5000 &&
+        data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 500 &&
+        (data.status == 'ready' || data.status == 'processing' || data.status == 'ocr_required' || data.status == 'failed') &&
+        isValidString(data.summaryPreview, 0, 600) &&
+        (!('fileType' in data) || isValidString(data.fileType, 1, 16)) &&
+        (!('unitLabel' in data) || (data.unitLabel == 'page' || data.unitLabel == 'slide')) &&
+        (!('ocrStatus' in data) || (data.ocrStatus == 'not_needed' || data.ocrStatus == 'completed' || data.ocrStatus == 'partial' || data.ocrStatus == 'failed')) &&
+        (!('ocrMessage' in data) || isValidString(data.ocrMessage, 0, 400)) &&
+        (!('contentHash' in data) || isValidString(data.contentHash, 0, 128)) &&
+        (!('processingError' in data) || isValidString(data.processingError, 0, 500)) &&
+        (!('processingStage' in data) || isValidString(data.processingStage, 1, 32)) &&
+        (!('processingProgress' in data) || (data.processingProgress is int && data.processingProgress >= 0 && data.processingProgress <= 100)) &&
+        (!('embeddingModel' in data) || isValidString(data.embeddingModel, 1, 64)) &&
+        (!('embeddingDimension' in data) || (data.embeddingDimension is int && data.embeddingDimension >= 0 && data.embeddingDimension <= 8192)) &&
+        (!('processedAt' in data) || isValidString(data.processedAt, 0, 64)) &&
+        data.uploadedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.messageId) &&
+        (data.role == 'user' || data.role == 'assistant') &&
+        isValidString(data.content, 1, 12000) &&
+        isValidBoundedList(data.documentIds, 20) &&
+        (data.documentIds.size() == 0 || data.documentIds[0] is string) &&
+        isValidBoundedList(data.citations, 12) &&
+        (data.citations.size() == 0 || data.citations[0] is map) &&
+        data.foundInDocuments is bool &&
+        (!('conversationId' in data) || isValidId(data.conversationId)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuiz(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.quizId) &&
+        isValidId(data.documentId) &&
+        isValidString(data.documentName, 1, 200) &&
+        isValidString(data.topic, 1, 200) &&
+        (data.difficulty == 'beginner' || data.difficulty == 'intermediate' || data.difficulty == 'advanced') &&
+        data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 20 &&
+        isValidBoundedList(data.questions, 20) &&
+        (data.questions.size() > 0 && data.questions[0] is map) &&
+        (!('quizType' in data) || isValidString(data.quizType, 1, 32)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuizResult(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.resultId) &&
+        isValidId(data.quizId) &&
+        isValidId(data.documentId) &&
+        isValidString(data.documentName, 1, 200) &&
+        isValidString(data.topic, 1, 200) &&
+        (data.difficulty == 'beginner' || data.difficulty == 'intermediate' || data.difficulty == 'advanced') &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 20 &&
+        data.correctAnswers is int && data.correctAnswers >= 0 && data.correctAnswers <= data.totalQuestions &&
+        data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        isValidBoundedList(data.weakTopics, 20) &&
+        (data.weakTopics.size() == 0 || data.weakTopics[0] is string) &&
+        data.completedAt is timestamp;
+    }
+
+    function isValidFlashcard(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.cardId) &&
+        isValidId(data.documentId) &&
+        isValidString(data.documentName, 1, 200) &&
+        isValidString(data.topic, 1, 160) &&
+        isValidString(data.front, 1, 1000) &&
+        isValidString(data.back, 1, 2000) &&
+        data.pageRef is int && data.pageRef >= 0 && data.pageRef <= 5000 &&
+        data.isLearned is bool &&
+        data.isFavorite is bool &&
+        (!('setId' in data) || isValidId(data.setId)) &&
+        (!('difficulty' in data) || (data.difficulty == 'beginner' || data.difficulty == 'intermediate' || data.difficulty == 'advanced')) &&
+        (!('explanation' in data) || isValidString(data.explanation, 0, 1500)) &&
+        (!('isDifficult' in data) || data.isDifficult is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcardSet(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.setId) &&
+        isValidId(data.documentId) &&
+        isValidString(data.title, 1, 140) &&
+        isValidString(data.documentName, 1, 200) &&
+        isValidString(data.topic, 1, 160) &&
+        (data.difficulty == 'beginner' || data.difficulty == 'intermediate' || data.difficulty == 'advanced') &&
+        data.cardCount is int && data.cardCount >= 1 && data.cardCount <= 50 &&
+        (!('lastStudiedAt' in data) || isValidString(data.lastStudiedAt, 0, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudyNote(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        isValidId(data.noteId) &&
+        isValidString(data.documentId, 0, 128) &&
+        isValidString(data.documentName, 0, 200) &&
+        isValidString(data.topic, 1, 200) &&
+        (data.kind == 'explanation' || data.kind == 'summary') &&
+        isValidString(data.mode, 1, 64) &&
+        isValidString(data.content, 1, 16000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLearningProgress(data) {
+      return data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        data.totalQuestionsAsked is int && data.totalQuestionsAsked >= 0 && data.totalQuestionsAsked <= 100000 &&
+        data.totalQuizzes is int && data.totalQuizzes >= 0 && data.totalQuizzes <= 10000 &&
+        data.averageScore is int && data.averageScore >= 0 && data.averageScore <= 100 &&
+        isValidBoundedList(data.weakTopics, 20) &&
+        (data.weakTopics.size() == 0 || data.weakTopics[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Student private profile (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'photoURL', 'institution', 'department', 'themePreference', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoURL', 'institution', 'department', 'themePreference', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'institution', 'department', 'themePreference', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Uploaded document metadata (PDF, scanned PDF, DOCX, DOC, TXT, PPTX, PPT, images)
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(documentId) &&
+        isValidStudyDocument(incoming()) &&
+        incoming().documentId == documentId &&
+        incoming().keys().hasAll(['documentId', 'userId', 'fileName', 'fileSizeBytes', 'totalPages', 'extractedPages', 'chunkCount', 'status', 'summaryPreview', 'uploadedAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['documentId', 'userId', 'fileName', 'fileSizeBytes', 'totalPages', 'extractedPages', 'chunkCount', 'status', 'summaryPreview', 'uploadedAt', 'updatedAt', 'fileType', 'unitLabel', 'ocrStatus', 'ocrMessage', 'contentHash', 'processingError', 'processingStage', 'processingProgress', 'embeddingModel', 'embeddingDimension', 'processedAt']) &&
+        incoming().uploadedAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(documentId) &&
+        isValidStudyDocument(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().documentId == existing().documentId &&
+        incoming().uploadedAt == existing().uploadedAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['summaryPreview', 'status', 'totalPages', 'extractedPages', 'chunkCount', 'ocrStatus', 'ocrMessage', 'processingError', 'fileType', 'unitLabel', 'contentHash', 'processingStage', 'processingProgress', 'embeddingModel', 'embeddingDimension', 'processedAt', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(documentId) && existing().userId == request.auth.uid;
+    }
+
+    // Grounded document Q&A chat history
+    match /chat_history/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(messageId) &&
+        isValidChatMessage(incoming()) &&
+        incoming().messageId == messageId &&
+        incoming().keys().hasAll(['messageId', 'userId', 'role', 'content', 'documentIds', 'citations', 'foundInDocuments', 'createdAt']) &&
+        incoming().keys().hasOnly(['messageId', 'userId', 'role', 'content', 'documentIds', 'citations', 'foundInDocuments', 'conversationId', 'createdAt']) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(messageId) && existing().userId == request.auth.uid;
+    }
+
+    // AI-generated quizzes
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(quizId) &&
+        isValidQuiz(incoming()) &&
+        incoming().quizId == quizId &&
+        incoming().keys().hasAll(['quizId', 'userId', 'documentId', 'documentName', 'topic', 'difficulty', 'questionCount', 'questions', 'createdAt']) &&
+        incoming().keys().hasOnly(['quizId', 'userId', 'documentId', 'documentName', 'topic', 'difficulty', 'questionCount', 'questions', 'quizType', 'createdAt']) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(quizId) && existing().userId == request.auth.uid;
+    }
+
+    // Evaluated quiz attempts (immutable after submission)
+    match /quiz_results/{resultId} {
+      allow get: if isValidId(resultId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(resultId) &&
+        isValidQuizResult(incoming()) &&
+        incoming().resultId == resultId &&
+        incoming().keys().hasAll(['resultId', 'userId', 'quizId', 'documentId', 'documentName', 'topic', 'difficulty', 'totalQuestions', 'correctAnswers', 'scorePercent', 'weakTopics', 'completedAt']) &&
+        incoming().keys().hasOnly(['resultId', 'userId', 'quizId', 'documentId', 'documentName', 'topic', 'difficulty', 'totalQuestions', 'correctAnswers', 'scorePercent', 'weakTopics', 'completedAt']) &&
+        incoming().completedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(resultId) && existing().userId == request.auth.uid;
+    }
+
+    // Study flashcard sets
+    match /flashcard_sets/{setId} {
+      allow get: if isValidId(setId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(setId) &&
+        isValidFlashcardSet(incoming()) &&
+        incoming().setId == setId &&
+        incoming().keys().hasAll(['setId', 'userId', 'title', 'documentId', 'documentName', 'topic', 'difficulty', 'cardCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['setId', 'userId', 'title', 'documentId', 'documentName', 'topic', 'difficulty', 'cardCount', 'lastStudiedAt', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(setId) &&
+        isValidFlashcardSet(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().setId == existing().setId &&
+        incoming().documentId == existing().documentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastStudiedAt', 'cardCount', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(setId) && existing().userId == request.auth.uid;
+    }
+
+    // Study flashcards
+    match /flashcards/{cardId} {
+      allow get: if isValidId(cardId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(cardId) &&
+        isValidFlashcard(incoming()) &&
+        incoming().cardId == cardId &&
+        incoming().keys().hasAll(['cardId', 'userId', 'documentId', 'documentName', 'topic', 'front', 'back', 'pageRef', 'isLearned', 'isFavorite', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['cardId', 'userId', 'documentId', 'documentName', 'topic', 'front', 'back', 'pageRef', 'isLearned', 'isFavorite', 'setId', 'difficulty', 'explanation', 'isDifficult', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(cardId) &&
+        isValidFlashcard(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().cardId == existing().cardId &&
+        incoming().documentId == existing().documentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isLearned', 'isDifficult', 'isFavorite', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(cardId) && existing().userId == request.auth.uid;
+    }
+
+    // Saved concept explanations and topic summaries
+    match /study_notes/{noteId} {
+      allow get: if isValidId(noteId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(noteId) &&
+        isValidStudyNote(incoming()) &&
+        incoming().noteId == noteId &&
+        incoming().keys().hasAll(['noteId', 'userId', 'documentId', 'documentName', 'topic', 'kind', 'mode', 'content', 'createdAt']) &&
+        incoming().keys().hasOnly(['noteId', 'userId', 'documentId', 'documentName', 'topic', 'kind', 'mode', 'content', 'createdAt']) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(noteId) && existing().userId == request.auth.uid;
+    }
+
+    // Per-student learning progress summary
+    match /learning_progress/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidLearningProgress(incoming()) &&
+        incoming().keys().hasAll(['userId', 'totalQuestionsAsked', 'totalQuizzes', 'averageScore', 'weakTopics', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'totalQuestionsAsked', 'totalQuizzes', 'averageScore', 'weakTopics', 'updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidLearningProgress(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['totalQuestionsAsked', 'totalQuizzes', 'averageScore', 'weakTopics', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student account profile isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "institution": { "type": "string", "maxLength": 160 },
+        "department": { "type": "string", "maxLength": 160 },
+        "themePreference": { "type": "string", "enum": ["light", "dark"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "photoURL", "institution", "department", "themePreference", "createdAt", "updatedAt"]
+    },
+    "StudyDocument": {
+      "title": "StudyDocument",
+      "description": "Metadata for a document uploaded, extracted (with auto-OCR if needed), and indexed by a student.",
+      "type": "object",
+      "properties": {
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileType": { "type": "string", "enum": ["pdf", "docx", "doc", "txt", "pptx", "ppt", "png", "jpg", "webp"] },
+        "unitLabel": { "type": "string", "enum": ["page", "slide"] },
+        "fileSizeBytes": { "type": "integer" },
+        "totalPages": { "type": "integer" },
+        "extractedPages": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "contentHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["ready", "processing", "ocr_required", "failed"] },
+        "ocrStatus": { "type": "string", "enum": ["not_needed", "completed", "partial", "failed"] },
+        "ocrMessage": { "type": "string", "maxLength": 400 },
+        "processingStage": { "type": "string", "maxLength": 32 },
+        "processingProgress": { "type": "integer" },
+        "processingError": { "type": "string", "maxLength": 500 },
+        "embeddingModel": { "type": "string", "maxLength": 64 },
+        "embeddingDimension": { "type": "integer" },
+        "summaryPreview": { "type": "string", "maxLength": 600 },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "processedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["documentId", "userId", "fileName", "fileSizeBytes", "totalPages", "extractedPages", "chunkCount", "status", "summaryPreview", "uploadedAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Grounded document Q&A chat message owned by a student.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "documentIds": { "type": "array" },
+        "citations": { "type": "array" },
+        "foundInDocuments": { "type": "boolean" },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "userId", "role", "content", "documentIds", "citations", "foundInDocuments", "createdAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "AI-generated quiz set saved by a student.",
+      "type": "object",
+      "properties": {
+        "quizId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "questionCount": { "type": "integer" },
+        "questions": { "type": "array" },
+        "quizType": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quizId", "userId", "documentId", "documentName", "topic", "difficulty", "questionCount", "questions", "createdAt"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Evaluated quiz attempt stored for learning analytics.",
+      "type": "object",
+      "properties": {
+        "resultId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quizId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "totalQuestions": { "type": "integer" },
+        "correctAnswers": { "type": "integer" },
+        "scorePercent": { "type": "integer" },
+        "weakTopics": { "type": "array" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["resultId", "userId", "quizId", "documentId", "documentName", "topic", "difficulty", "totalQuestions", "correctAnswers", "scorePercent", "weakTopics", "completedAt"]
+    },
+    "FlashcardSet": {
+      "title": "FlashcardSet",
+      "description": "Grouped deck of study flashcards owned by a student.",
+      "type": "object",
+      "properties": {
+        "setId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "cardCount": { "type": "integer" },
+        "lastStudiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["setId", "userId", "title", "documentId", "documentName", "topic", "difficulty", "cardCount", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Individual study flashcard owned by a student.",
+      "type": "object",
+      "properties": {
+        "cardId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "setId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "difficulty": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "front": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "back": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "explanation": { "type": "string", "maxLength": 1500 },
+        "pageRef": { "type": "integer" },
+        "isLearned": { "type": "boolean" },
+        "isDifficult": { "type": "boolean" },
+        "isFavorite": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cardId", "userId", "documentId", "documentName", "topic", "front", "back", "pageRef", "isLearned", "isFavorite", "createdAt", "updatedAt"]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Saved AI concept explanation or topic summary for revision.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentId": { "type": "string", "maxLength": 128 },
+        "documentName": { "type": "string", "maxLength": 200 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "kind": { "type": "string", "enum": ["explanation", "summary"] },
+        "mode": { "type": "string", "maxLength": 64 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "userId", "documentId", "documentName", "topic", "kind", "mode", "content", "createdAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "Aggregated learning progress summary for a single student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalQuestionsAsked": { "type": "integer" },
+        "totalQuizzes": { "type": "integer" },
+        "averageScore": { "type": "integer" },
+        "weakTopics": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "totalQuestionsAsked", "totalQuizzes", "averageScore", "weakTopics", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile containing email and academic metadata."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/StudyDocument" },
+      "description": "Metadata for uploaded PDF documents, isolated by userId."
+    },
+    "/chat_history/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Student-owned grounded Q&A conversation history."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Student-owned AI-generated quiz definitions."
+    },
+    "/quiz_results/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResult" },
+      "description": "Student-owned evaluated quiz results and weak topic signals."
+    },
+    "/flashcard_sets/{setId}": {
+      "schema": { "$ref": "#/entities/FlashcardSet" },
+      "description": "Student-owned grouped flashcard decks."
+    },
+    "/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "Student-owned revision flashcards with learned, difficult, and favorite flags."
+    },
+    "/study_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Saved concept explanations and topic summaries."
+    },
+    "/learning_progress/{userId}": {
+      "schema": { "$ref": "#/entities/LearningProgress" },
+      "description": "Per-student learning KPI summary and recommended revision topics."
+    }
+  }
+}
